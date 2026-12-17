@@ -28,7 +28,6 @@
     "seed:react-path": "ts-node src/seed/seed-courses.ts react-complete-path",
     "seed:safety": "ts-node src/seedSafetyCourses.ts",
     "seed:labs": "ts-node src/seedDesklistMarqueeCourse.ts",
-    "seed:backend": "ts-node src/seedBackendCourse.ts",
     "check:config-sync": "node ../scripts/check-language-config-sync.js"
   },
   "keywords": [],
