@@ -43,15 +43,34 @@ jobs:
         run: npm run typecheck
 
   deploy:
-    name: Trigger Dokploy deploy
+    name: Deploy ${{ matrix.app }} on Dokploy
     needs: typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      # one app failing must not cancel the other
+      fail-fast: false
+      matrix:
+        app: [backend, frontend]
     steps:
-      - name: Call Dokploy deploy webhook
+      - name: Call Dokploy deploy webhook (${{ matrix.app }})
         env:
-          DOKPLOY_WEBHOOK_URL: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK_URL || 'https://server.bootskills.com/api/deploy/djL59W-mv5dWhu7nY0SpW' }}
+          # Copy each URL from Dokploy: open the app > Deployments > "Webhook URL".
+          # Then add them in GitHub: Settings > Secrets and variables > Actions.
+          DOKPLOY_BACKEND_WEBHOOK_URL: ${{ secrets.DOKPLOY_BACKEND_WEBHOOK_URL }}
+          DOKPLOY_FRONTEND_WEBHOOK_URL: ${{ secrets.DOKPLOY_FRONTEND_WEBHOOK_URL }}
+          APP: ${{ matrix.app }}
         run: |
+          if [ "$APP" = "backend" ]; then
+            url="$DOKPLOY_BACKEND_WEBHOOK_URL"; secret_name="DOKPLOY_BACKEND_WEBHOOK_URL"
+          else
+            url="$DOKPLOY_FRONTEND_WEBHOOK_URL"; secret_name="DOKPLOY_FRONTEND_WEBHOOK_URL"
+          fi
+          if [ -z "$url" ]; then
+            echo "::error::GitHub secret $secret_name is not set. Copy the Webhook URL from the $APP app in Dokploy (Deployments tab) and add it as a repository secret."
+            exit 1
+          fi
+
           # GitHub Actions doesn't guarantee a git checkout here; pass the real
           # commit SHA from the workflow context so Dokploy deploys this exact push.
           payload=$(jq -nc \
@@ -60,24 +79,26 @@ jobs:
             --arg repo "${{ github.repository }}" \
             '{ref: $ref, after: $sha, before: $sha, repository: {full_name: $repo, name: ($repo | split("/") | .[1])}, head_commit: {id: $sha}, pusher: {name: "github-actions"}}')
 
-          echo "Triggering deploy for ${{ github.sha }} on main"
+          echo "Triggering $APP deploy for ${{ github.sha }} on main"
           response=$(curl -sS -w '\n%{http_code}' --max-time 60 -X POST \
             -H "Content-Type: application/json" \
             -H "X-GitHub-Event: push" \
             -H "X-GitHub-Delivery: ${{ github.run_id }}" \
             -d "$payload" \
-            "$DOKPLOY_WEBHOOK_URL")
+            "$url")
 
           body=$(echo "$response" | head -n -1)
           code=$(echo "$response" | tail -n 1)
-          echo "HTTP $code — $body"
+          echo "HTTP $code - $body"
 
-          # Dokploy returns 3xx + {"message":"..."} for branch mismatches; fail loudly.
+          # A 404 "Application Not Found" means the webhook URL belongs to an app that
+          # was deleted or recreated in Dokploy. Copy the new URL into the secret.
           if ! echo "$code" | grep -qE '^2'; then
-            echo "::error::Dokploy deploy webhook returned HTTP $code: $body"
+            echo "::error::Dokploy $APP webhook returned HTTP $code: $body"
             exit 1
           fi
+          # Dokploy returns 3xx + {"message":"..."} for branch mismatches; fail loudly.
           if echo "$body" | grep -qi '"message":"[^"]*not match'; then
-            echo "::error::Dokploy rejected the deploy: $body"
+            echo "::error::Dokploy rejected the $APP deploy: $body"
             exit 1
           fi
