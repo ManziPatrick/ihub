@@ -100,6 +100,10 @@ const userSchema = new mongoose.Schema({
   latitude: { type: Number },
   longitude: { type: Number },
   locationUpdatedAt: { type: Date },
+  // Where the saved coordinates came from. IP lookups are only approximate (on
+  // Rwandan mobile networks they often resolve to Nairobi), so they must never
+  // overwrite a real GPS or admin-set location.
+  locationSource: { type: String, enum: ['gps', 'ip', 'manual'] },
   // Tracking is ON by default — "yes is yes". Users are tracked unless they
   // explicitly opt out (locationDenied) or an admin overrides it.
   locationShared: { type: Boolean, default: true },

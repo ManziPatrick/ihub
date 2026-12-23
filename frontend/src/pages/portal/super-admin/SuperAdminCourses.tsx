@@ -309,7 +309,7 @@ export default function SuperAdminCourses() {
                               />
                             </div>
                             <div className="min-w-0">
-                              <p className="font-bold text-foreground text-xs truncate max-w-[220px]">{c.title}</p>
+                              <Link to={`/portal/course-students/${c.id}`} className="font-bold text-foreground text-xs truncate max-w-[220px] block hover:text-accent" title="See students and their progress">{c.title}</Link>
                               <div className="flex items-center gap-1.5 mt-1">
                                 <Badge className="bg-accent/10 text-accent border-accent/20 text-[8px] px-1.5 py-0 h-4 font-black uppercase">
                                   {c.category || "General"}
@@ -374,6 +374,9 @@ export default function SuperAdminCourses() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg" title="Students, progress & exam results" asChild>
+                              <Link to={`/portal/course-students/${c.id}`}><Users className="w-4 h-4" /></Link>
+                            </Button>
                             <Button variant="ghost" size="sm" className="h-8 w-8 p-0 rounded-lg" title="Public view" asChild>
                               <Link to={`/courses/${c.id}`} target="_blank"><ExternalLink className="w-4 h-4" /></Link>
                             </Button>

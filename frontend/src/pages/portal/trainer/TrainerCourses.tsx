@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { PortalLayout } from "@/components/portal/PortalLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,6 +35,7 @@ import { GET_COURSES, GET_ME, GET_ALL_PROJECTS } from "@/lib/graphql/queries";
 import { UPDATE_COURSE } from "@/lib/graphql/mutations";
 
 export default function TrainerCourses() {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [editCourse, setEditCourse] = useState<any | null>(null);
@@ -224,6 +226,9 @@ export default function TrainerCourses() {
                         <Button variant="outline" size="sm" className="h-9 hover:bg-accent hover:text-white" onClick={() => setViewCourse(selectedCourse)}>
                           <Eye className="w-4 h-4 mr-1.5" /> Quick View
                         </Button>
+                        <Button variant="outline" size="sm" className="h-9" onClick={() => navigate(`/portal/course-students/${selectedCourse.id}`)}>
+                          <Users className="w-4 h-4 mr-1.5" /> Students &amp; Progress
+                        </Button>
                         <Button variant="outline" size="sm" className="h-9" onClick={() => window.open(`/courses/${selectedCourse.id}`, '_blank')}>
                           <ExternalLink className="w-4 h-4 mr-1.5" /> Public Preview
                         </Button>
@@ -323,7 +328,7 @@ export default function TrainerCourses() {
                                     <p className="text-xs text-muted-foreground">Enrolled Member</p>
                                   </div>
                                 </div>
-                                <Button variant="outline" size="sm">View Progress</Button>
+                                <Button variant="outline" size="sm" onClick={() => navigate(`/portal/course-students/${selectedCourse.id}/${student.id}`)}>View Progress</Button>
                               </div>
                             ))}
                             {(!selectedCourse.studentsEnrolled || selectedCourse.studentsEnrolled.length === 0) && (

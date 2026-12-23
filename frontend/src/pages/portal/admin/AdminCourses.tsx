@@ -518,6 +518,9 @@ export default function AdminCourses() {
                                   <DropdownMenuItem onClick={() => window.open(`/courses/${course.id}`, '_blank')}>
                                     <ExternalLink className="w-4 h-4 mr-2" /> Public Preview
                                   </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => navigate(`/portal/course-students/${course.id}`)}>
+                                    <Users className="w-4 h-4 mr-2" /> Students &amp; Progress
+                                  </DropdownMenuItem>
                                   <DropdownMenuItem onClick={() => navigate(`/portal/admin/student-view/${course.id}`)}>
                                     <Eye className="w-4 h-4 mr-2" /> Student View
                                   </DropdownMenuItem>

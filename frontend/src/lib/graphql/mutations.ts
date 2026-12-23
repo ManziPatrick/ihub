@@ -1682,8 +1682,8 @@ export const SUBMIT_ASSIGNMENT = gql`
 `;
 
 export const SUBMIT_ASSIGNMENT_EXAM = gql`
-  mutation SubmitAssignmentExam($courseId: ID!, $lessonId: String!, $answers: [AssignmentAnswerInput!]!, $timeTaken: Int) {
-    submitAssignmentExam(courseId: $courseId, lessonId: $lessonId, answers: $answers, timeTaken: $timeTaken) {
+  mutation SubmitAssignmentExam($courseId: ID!, $lessonId: String!, $answers: [AssignmentAnswerInput!]!, $timeTaken: Int, $integrity: ExamIntegrityInput) {
+    submitAssignmentExam(courseId: $courseId, lessonId: $lessonId, answers: $answers, timeTaken: $timeTaken, integrity: $integrity) {
       id
       grade
       totalScore

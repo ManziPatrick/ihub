@@ -4,22 +4,32 @@ import { lookupRequestGeoLocation } from '../services/geoip.service';
 
 export const locationResolvers = {
   Query: {
-    getMyIpGeolocation: async (_: any, __: any, context: any) => {
+    getMyIpGeolocation: async (_: any, { timezone }: { timezone?: string }, context: any) => {
       if (!context.user) throw new GraphQLError('Not authenticated', { extensions: { code: 'UNAUTHENTICATED' } });
 
-      const result = await lookupRequestGeoLocation(context?.req);
+      // The browser's timezone corrects IP results that land in the wrong country
+      // (e.g. a Kigali user whose mobile network routes through Nairobi).
+      const result = await lookupRequestGeoLocation(context?.req, timezone);
 
-      // Auto-save the IP-detected location to the user's record so they appear on the map
+      // Auto-save the IP-detected location so the user appears on the map, but NEVER
+      // overwrite a real GPS fix or an admin-set location with an approximate IP one.
       if (result.latitude != null && result.longitude != null) {
         try {
-          await User.findByIdAndUpdate(context.user.id, {
-            latitude: result.latitude,
-            longitude: result.longitude,
-            location: [result.city, result.country].filter(Boolean).join(', '),
-            locationUpdatedAt: new Date(),
-            // Tracking is on by default — IP-based location counts as tracked
-            locationShared: true,
-          });
+          const existing: any = await User.findById(context.user.id).select('locationSource latitude longitude').lean();
+          const hasTrustedLocation =
+            existing?.latitude != null && existing?.longitude != null &&
+            (existing.locationSource === 'gps' || existing.locationSource === 'manual');
+          if (!hasTrustedLocation) {
+            await User.findByIdAndUpdate(context.user.id, {
+              latitude: result.latitude,
+              longitude: result.longitude,
+              location: [result.city, result.country].filter(Boolean).join(', '),
+              locationUpdatedAt: new Date(),
+              locationSource: 'ip',
+              // Tracking is on by default — IP-based location counts as tracked
+              locationShared: true,
+            });
+          }
         } catch (saveErr) {
           console.debug('[getMyIpGeolocation] Failed to save location:', saveErr);
         }
@@ -88,6 +98,7 @@ export const locationResolvers = {
           longitude,
           locationUpdatedAt: new Date(),
           locationShared: true,
+          locationSource: 'gps',
         },
         { new: true }
       );
@@ -114,6 +125,7 @@ export const locationResolvers = {
           longitude,
           locationUpdatedAt: new Date(),
           locationShared: true,
+          locationSource: 'manual',
         },
         { new: true }
       );
