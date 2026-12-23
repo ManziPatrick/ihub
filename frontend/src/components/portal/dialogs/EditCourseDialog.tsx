@@ -64,6 +64,7 @@ function resolveInstructorId(instructor: any): string {
 }
 
 import { useQuery } from "@apollo/client/react";
+import { OwnerSelect } from "@/components/portal/OwnerSelect";
 import { GET_CATEGORIES } from "@/lib/graphql/queries";
 
 // ─── Lesson Card (Modernized) ──────────────────────────────────────────────────
@@ -1005,18 +1006,13 @@ export function EditCourseDialog({
                         {isAdmin && (
                           <div>
                             <label className="text-xs font-bold mb-1.5 block text-muted-foreground">Primary Instructor (Lead Trainer)</label>
-                            <select
-                              className="w-full h-11 px-3 rounded-xl border border-accent/10 bg-background text-sm font-medium focus:ring-2 focus:ring-accent/20 outline-none transition-all"
+                            <OwnerSelect
+                              className="h-11 rounded-xl border-accent/10 text-sm"
+                              placeholder="Choose an instructor..."
                               value={formData.instructorId || ""}
-                              onChange={(e) => setFormData({ ...formData, instructorId: e.target.value })}
-                            >
-                              <option value="">Choose an instructor...</option>
-                              {instructorOptions.map((t: any) => (
-                                <option key={t.id} value={t.id}>
-                                  {t.fullName || t.username} ({t.role})
-                                </option>
-                              ))}
-                            </select>
+                              options={instructorOptions}
+                              onChange={(id) => setFormData({ ...formData, instructorId: id })}
+                            />
                             {instructorOptions.length === 0 && (
                               <p className="text-[10px] text-destructive mt-1.5">No instructors loaded. Refresh the page and try again.</p>
                             )}

@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@apollo/client/react";
-import { GET_COURSES_LITE_SUMMARY } from "@/lib/graphql/queries";
+import { useMutation, useQuery } from "@apollo/client/react";
+import { GET_COURSES_LITE_SUMMARY, GET_ALL_TRAINERS } from "@/lib/graphql/queries";
+import { UPDATE_COURSE } from "@/lib/graphql/mutations";
 import { PortalLayout } from "@/components/portal/PortalLayout";
+import { OwnerSelect } from "@/components/portal/OwnerSelect";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +55,27 @@ export default function SuperAdminCourses() {
     variables: { page: 1, limit: 500, sortBy: "latest" },
     fetchPolicy: "network-only",
   });
+
+  const { data: trainersData } = useQuery(GET_ALL_TRAINERS);
+  const owners: any[] = (trainersData as any)?.getAllTrainers || [];
+  const [updateCourse] = useMutation(UPDATE_COURSE);
+  const [savingOwnerFor, setSavingOwnerFor] = useState<string | null>(null);
+
+  const handleChangeOwner = async (course: any, instructorId: string) => {
+    if (!instructorId || instructorId === course.instructor?.id) return;
+    const next = owners.find((o) => o.id === instructorId);
+    if (!window.confirm(`Make ${next?.fullName || next?.username || "this user"} the owner of "${course.title}"?`)) return;
+    setSavingOwnerFor(course.id);
+    try {
+      await updateCourse({ variables: { id: course.id, instructorId } });
+      toast.success("Course owner updated");
+      await refetch();
+    } catch (err: any) {
+      toast.error(err?.message || "Could not change the course owner");
+    } finally {
+      setSavingOwnerFor(null);
+    }
+  };
 
   const allCourses = useMemo(() => (data as any)?.courses?.items || [], [data]);
   const serverTotal = (data as any)?.courses?.pagination?.totalCount ?? allCourses.length;
@@ -302,7 +325,15 @@ export default function SuperAdminCourses() {
                           </div>
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                          {c.instructor?.username || "—"}
+                          <OwnerSelect
+                            ariaLabel={`Owner of ${c.title}`}
+                            className="w-[190px]"
+                            value={c.instructor?.id || ""}
+                            options={owners}
+                            fallbackLabel={c.instructor?.username || "—"}
+                            disabled={savingOwnerFor === c.id || owners.length === 0}
+                            onChange={(id) => handleChangeOwner(c, id)}
+                          />
                         </td>
                         <td className="px-4 py-3">
                           <Badge className={cn(
