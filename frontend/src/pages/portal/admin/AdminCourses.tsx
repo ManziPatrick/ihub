@@ -418,7 +418,14 @@ export default function AdminCourses() {
                               {course.instructor?.username || <span className="text-destructive/60 italic">TBD</span>}
                             </td>
                             <td className="p-4 text-center">
-                              <span className="text-sm font-bold">{course.studentsEnrolledCount || 0}</span>
+                              <button
+                                type="button"
+                                title="View students and their progress"
+                                onClick={(e) => { e.stopPropagation(); navigate(`/portal/course-students/${course.id}`); }}
+                                className="text-sm font-bold text-accent underline-offset-4 hover:underline"
+                              >
+                                {course.studentsEnrolledCount || 0}
+                              </button>
                             </td>
                             <td className="p-4 text-center">
                               {course.price === 0 ? (

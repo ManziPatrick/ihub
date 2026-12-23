@@ -354,9 +354,14 @@ export default function SuperAdminCourses() {
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center justify-center gap-1 text-xs font-bold text-foreground">
+                          <Link
+                            to={`/portal/course-students/${c.id}`}
+                            title="View students and their progress"
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center justify-center gap-1 text-xs font-bold text-foreground hover:text-accent hover:underline underline-offset-4"
+                          >
                             <Users className="w-3.5 h-3.5 text-accent" /> {c.studentsEnrolledCount || 0}
-                          </div>
+                          </Link>
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           {c.price === 0 || c.price == null ? (

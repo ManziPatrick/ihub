@@ -175,6 +175,59 @@ function ExamCard({ exam, passingScore }: { exam: any; passingScore: number }) {
   );
 }
 
+function QuizCard({ quiz }: { quiz: any }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card className="border-border/30">
+      <CardContent className="p-4 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-bold text-sm">{quiz.lessonTitle}</h3>
+            <p className="text-[11px] text-muted-foreground mt-0.5">{quiz.moduleTitle} · taken {formatDateTime(quiz.submittedAt)}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-2xl font-black leading-none">{quiz.percent}%</p>
+            <p className="text-[10px] text-muted-foreground mt-1">{quiz.correct}/{quiz.total} correct{quiz.timeTaken != null ? ` · ${formatDuration(quiz.timeTaken)}` : ""}</p>
+          </div>
+        </div>
+        <Button variant="ghost" size="sm" className="-ml-2 text-xs" onClick={() => setOpen((o) => !o)}>
+          {open ? <ChevronDown className="w-4 h-4 mr-1" /> : <ChevronRight className="w-4 h-4 mr-1" />}
+          {open ? "Hide" : "Show"} answers ({quiz.answers.length} questions)
+        </Button>
+        {open && (
+          <div className="space-y-3">
+            {quiz.answers.map((a: any) => (
+              <div key={a.questionIndex} className="rounded-xl border border-border/30 p-3 space-y-1.5">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-xs font-bold"><span className="text-muted-foreground mr-1">Q{a.questionIndex + 1}.</span>{a.questionText}</p>
+                  {a.matching
+                    ? <Badge variant="outline" className="text-[9px] uppercase shrink-0">Matching</Badge>
+                    : a.isCorrect
+                      ? <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                      : <XCircle className="w-4 h-4 text-red-500 shrink-0" />}
+                </div>
+                {!a.matching && (
+                  <div className="text-xs space-y-1">
+                    <p>
+                      <span className="text-muted-foreground">Student answered: </span>
+                      {a.selectedAnswer
+                        ? <span className={cn("font-medium break-words", a.isCorrect ? "text-green-500" : "text-red-500")}>{a.selectedAnswer}</span>
+                        : <span className="italic text-muted-foreground">No answer</span>}
+                    </p>
+                    {!a.isCorrect && a.correctAnswer && (
+                      <p><span className="text-muted-foreground">Correct answer: </span><span className="font-medium text-green-500">{a.correctAnswer}</span></p>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function CourseStudentDetail() {
   const { courseId = "", userId = "" } = useParams();
   const navigate = useNavigate();
@@ -248,9 +301,10 @@ export default function CourseStudentDetail() {
               <div className={cn("h-full rounded-full transition-all", d.progress >= 100 ? "bg-green-500" : "bg-accent")} style={{ width: `${d.progress}%` }} />
             </div>
 
-            <Tabs defaultValue={tabParam === "feedback" ? "feedback" : d.exams.length ? "exams" : "lessons"}>
+            <Tabs defaultValue={tabParam === "feedback" ? "feedback" : d.exams.length ? "exams" : d.quizAttempts.length ? "quizzes" : "lessons"}>
               <TabsList>
                 <TabsTrigger value="exams">Exams &amp; answers ({d.exams.length})</TabsTrigger>
+                <TabsTrigger value="quizzes">Quizzes ({d.quizAttempts.length})</TabsTrigger>
                 <TabsTrigger value="lessons">Lessons &amp; time ({d.lessons.length})</TabsTrigger>
                 <TabsTrigger value="feedback">Feedback</TabsTrigger>
               </TabsList>
@@ -260,6 +314,14 @@ export default function CourseStudentDetail() {
                   <Card className="border-border/30"><CardContent className="p-8 text-center text-sm text-muted-foreground">This student has not submitted any exam or assignment yet.</CardContent></Card>
                 ) : (
                   d.exams.map((e: any) => <ExamCard key={e.id} exam={e} passingScore={d.passingScore} />)
+                )}
+              </TabsContent>
+
+              <TabsContent value="quizzes" className="space-y-4 mt-4">
+                {d.quizAttempts.length === 0 ? (
+                  <Card className="border-border/30"><CardContent className="p-8 text-center text-sm text-muted-foreground">No lesson quiz answers recorded yet. Quizzes taken from now on are saved here.</CardContent></Card>
+                ) : (
+                  d.quizAttempts.map((q: any) => <QuizCard key={q.id} quiz={q} />)
                 )}
               </TabsContent>
 

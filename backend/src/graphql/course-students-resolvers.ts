@@ -3,6 +3,7 @@ import { User } from '../models/User';
 import { Course } from '../models/Course';
 import { CourseProgress } from '../models/CourseProgress';
 import { AssignmentSubmission } from '../models/AssignmentSubmission';
+import { QuizAttempt } from '../models/QuizAttempt';
 import { requirePermission } from './permissions';
 
 const sid = (v: any) => (v == null ? '' : String(v));
@@ -133,10 +134,11 @@ export const courseStudentsResolvers = {
       assertCanManageCourse(context, course);
 
       const enrolled = (course.studentsEnrolled || []).some((id: any) => sid(id) === userId);
-      const [user, progress, submissions] = await Promise.all([
+      const [user, progress, submissions, quizDocs] = await Promise.all([
         User.findById(userId).select(userFields).lean() as any,
         CourseProgress.findOne({ courseId, userId }).lean() as any,
         AssignmentSubmission.find({ courseId, userId }).sort({ updatedAt: -1 }).lean() as any,
+        QuizAttempt.find({ courseId, userId }).sort({ createdAt: -1 }).limit(100).lean() as any,
       ]);
       if (!user) throw new Error('Student not found');
       if (!enrolled && !progress) throw new Error('This student is not enrolled in the course');
@@ -224,6 +226,30 @@ export const courseStudentsResolvers = {
         };
       });
 
+      const quizAttempts = (quizDocs as any[]).map((q) => {
+        const found = lessonById.get(sid(q.lessonId));
+        return {
+          id: sid(q._id),
+          lessonId: sid(q.lessonId),
+          lessonTitle: found?.lesson?.title || 'Removed lesson',
+          moduleTitle: found?.moduleTitle || null,
+          correct: q.correct || 0,
+          total: q.total || 0,
+          percent: q.percent || 0,
+          timeTaken: q.timeTaken ?? null,
+          submittedAt: iso(q.createdAt) as string,
+          answers: (q.answers || []).map((a: any) => ({
+            questionIndex: a.questionIndex,
+            questionText: a.questionText || null,
+            options: a.options || [],
+            selectedAnswer: a.selectedIndex != null ? a.options?.[a.selectedIndex] ?? null : null,
+            correctAnswer: a.correctIndex != null ? a.options?.[a.correctIndex] ?? null : null,
+            isCorrect: !!a.isCorrect,
+            matching: !!a.matching,
+          })),
+        };
+      });
+
       const totalLessons = lessons.length;
       const timeSpent = progress?.totalTimeSpent || lessonRows.reduce((a, l) => a + l.timeSpent, 0);
       return {
@@ -240,7 +266,50 @@ export const courseStudentsResolvers = {
         lastAccessed: iso(progress?.lastAccessed),
         lessons: lessonRows,
         exams,
+        quizAttempts,
       };
+    },
+  },
+
+  Mutation: {
+    /** Stores a student's lesson-quiz answers so staff can review them. Answers are browser-reported. */
+    recordQuizAttempt: async (
+      _: any,
+      { courseId, lessonId, answers, timeTaken }: { courseId: string; lessonId: string; answers: any[]; timeTaken?: number },
+      context: any
+    ) => {
+      if (!context.user) throw new Error('Not authenticated');
+      if (!mongoose.Types.ObjectId.isValid(courseId)) throw new Error('Invalid course ID');
+      const course: any = await Course.findById(courseId).select('studentsEnrolled').lean();
+      if (!course) throw new Error('Course not found');
+      const enrolled = (course.studentsEnrolled || []).some((id: any) => sid(id) === String(context.user.id));
+      if (!enrolled) throw new Error('You are not enrolled in this course');
+
+      const clip = (v: any, max: number) => String(v ?? '').slice(0, max);
+      const idx = (v: any) => (Number.isInteger(v) && v >= 0 && v < 50 ? v : undefined);
+      const cleaned = (answers || []).slice(0, 100).map((a) => ({
+        questionIndex: Math.max(0, Math.min(999, Math.floor(Number(a.questionIndex) || 0))),
+        questionText: clip(a.questionText, 2000),
+        options: (a.options || []).slice(0, 20).map((o: any) => clip(o, 500)),
+        selectedIndex: idx(a.selectedIndex),
+        correctIndex: idx(a.correctIndex),
+        isCorrect: !!a.isCorrect,
+        matching: !!a.matching,
+      }));
+      if (cleaned.length === 0) return false;
+
+      const correct = cleaned.filter((a) => a.isCorrect).length;
+      await QuizAttempt.create({
+        userId: context.user.id,
+        courseId,
+        lessonId: clip(lessonId, 64),
+        answers: cleaned,
+        correct,
+        total: cleaned.length,
+        percent: Math.round((correct / cleaned.length) * 100),
+        timeTaken: timeTaken == null ? undefined : Math.max(0, Math.min(86400, Math.floor(Number(timeTaken) || 0))),
+      });
+      return true;
     },
   },
 };

@@ -19,6 +19,8 @@ import { graphqlUploadExpress } from 'graphql-upload';
 
 import connectDB from './config/db';
 import { typeDefs } from './graphql/typeDefs';
+import { courseStudentsTypeDefs } from './graphql/course-students-typedefs';
+import { courseFeedbackTypeDefs } from './graphql/course-feedback-typedefs';
 import { resolvers } from './graphql/resolvers';
 import { monitoringPlugin } from './graphql/monitoringPlugin';
 import { initKronos } from './jobs/cron';
@@ -225,7 +227,7 @@ const startServer = async () => {
     // GRAPHQL SCHEMA
     // =============================
 
-    const schema = makeExecutableSchema({ typeDefs, resolvers });
+    const schema = makeExecutableSchema({ typeDefs: [typeDefs, courseStudentsTypeDefs, courseFeedbackTypeDefs], resolvers });
 
     // =============================
     // WEBSOCKET SERVER

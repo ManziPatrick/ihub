@@ -178,10 +178,15 @@ export default function TrainerCourses() {
                         {course.title}
                       </h3>
                       <div className="flex items-center gap-4 mt-3 text-[11px] font-bold text-muted-foreground">
-                        <span className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          title="View students and their progress"
+                          onClick={(e) => { e.stopPropagation(); navigate(`/portal/course-students/${course.id}`); }}
+                          className="flex items-center gap-1 hover:text-accent hover:underline underline-offset-4"
+                        >
                           <Users className="w-3.5 h-3.5 text-accent" />
                           {course.studentsEnrolled?.length || 0} Students
-                        </span>
+                        </button>
                         <span className="flex items-center gap-1">
                           <Layers className="w-3.5 h-3.5 text-accent" />
                           {course.modules?.length || 0} Modules
