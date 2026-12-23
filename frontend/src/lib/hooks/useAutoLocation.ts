@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useLazyQuery } from "@apollo/client/react";
 import { UPDATE_USER_LOCATION } from "@/lib/graphql/mutations";
-import { GET_MY_IP_GEOLOCATION } from "@/lib/graphql/queries";
+import { GET_MY_IP_GEOLOCATION_TZ, browserTimezone } from "@/lib/graphql/location";
 import { useAuth } from "@/contexts/AuthContext";
 
 const REFRESH_MS = 10 * 60 * 1000; // re-acquire GPS every 10 minutes
@@ -32,7 +32,7 @@ function haversineMeters(a: [number, number], b: [number, number]): number {
 export function useAutoLocation() {
   const { user } = useAuth();
   const [updateLoc] = useMutation(UPDATE_USER_LOCATION);
-  const [fetchIpGeo] = useLazyQuery(GET_MY_IP_GEOLOCATION);
+  const [fetchIpGeo] = useLazyQuery(GET_MY_IP_GEOLOCATION_TZ);
   const lastSent = useRef<[number, number] | null>(null);
 
   useEffect(() => {
@@ -50,26 +50,15 @@ export function useAutoLocation() {
     };
 
     // IP fallback — covers users who disabled GPS on their phone/browser.
-    // getMyIpGeolocation also auto-saves the location on the backend; we save
-    // again explicitly so tracking never depends on that side effect.
+    // The backend saves the (timezone-corrected) IP location itself and marks it
+    // as "ip", so it never overwrites a real GPS fix. We must NOT re-save it via
+    // updateUserLocation here: that mutation is for GPS and would mislabel an
+    // approximate IP guess (e.g. "Nairobi") as an exact position.
     const saveIpFallback = () => {
       if (cancelled) return;
-      fetchIpGeo()
-        .then((result) => {
-          const data: any = (result as any)?.data;
-          const ip = data?.getMyIpGeolocation;
-          if (ip?.latitude != null && ip?.longitude != null) {
-            lastSent.current = [ip.latitude, ip.longitude];
-            updateLoc({
-              variables: { latitude: ip.latitude, longitude: ip.longitude },
-            }).catch(() => {
-              /* silent */
-            });
-          }
-        })
-        .catch(() => {
-          /* silent */
-        });
+      fetchIpGeo({ variables: { timezone: browserTimezone() } }).catch(() => {
+        /* silent */
+      });
     };
 
     const onSuccess = (pos: GeolocationPosition) => {

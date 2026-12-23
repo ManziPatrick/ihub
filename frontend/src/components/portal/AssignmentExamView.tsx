@@ -219,7 +219,8 @@ export function AssignmentExamView({
         gradeResult,
         timeRemaining,
         isSecureStarted,
-        violationCount
+        violationCount,
+        integrity: integrityRef.current
       }));
     } else {
       localStorage.removeItem(storageKey);
@@ -233,6 +234,21 @@ export function AssignmentExamView({
   const isSubmittedRef = useRef(false);
   const isViolating = useRef(false);
   const MAX_VIOLATIONS = 3;
+
+  /* Behaviour signals reported to the trainer (copy / paste / leaving the exam). Content is never recorded, only counts and lengths. */
+  const integrityRef = useRef<{
+    tabSwitches: number; fullscreenExits: number; pasteCount: number; copyCount: number;
+    cutCount: number; pastedChars: number; autoSubmitted: boolean;
+    events: { type: string; at: number; chars?: number }[];
+  }>(savedState?.integrity || {
+    tabSwitches: 0, fullscreenExits: 0, pasteCount: 0, copyCount: 0, cutCount: 0, pastedChars: 0, autoSubmitted: false, events: [],
+  });
+  const logIntegrity = (type: string, chars?: number) => {
+    const ig = integrityRef.current;
+    if (ig.events.length < 200) {
+      ig.events.push({ type, at: Math.max(0, Math.round((Date.now() - startTime.current) / 1000)), ...(chars != null ? { chars } : {}) });
+    }
+  };
 
   const [submitExam] = useMutation(SUBMIT_ASSIGNMENT_EXAM);
   const { isOffline, enqueueAction } = useOfflineSync();
@@ -279,7 +295,7 @@ export function AssignmentExamView({
     if (isOffline) {
       enqueueAction({
         type: 'SUBMIT_EXAM',
-        variables: { courseId, lessonId, answers: formattedAnswers, timeTaken },
+        variables: { courseId, lessonId, answers: formattedAnswers, timeTaken, integrity: integrityRef.current },
         description: `Submit exam answers for lesson ${lessonId}`,
       });
       // Show a mock pending state so the student can continue
@@ -299,7 +315,7 @@ export function AssignmentExamView({
     }
 
     try {
-      const { data } = await submitExam({ variables: { courseId, lessonId, answers: formattedAnswers, timeTaken } });
+      const { data } = await submitExam({ variables: { courseId, lessonId, answers: formattedAnswers, timeTaken, integrity: integrityRef.current } });
       const result = (data as any)?.submitAssignmentExam;
       if (result) {
         setGradeResult({
@@ -325,10 +341,13 @@ export function AssignmentExamView({
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden" && !isViolating.current && !isSubmittedRef.current) {
         isViolating.current = true;
+        integrityRef.current.tabSwitches += 1;
+        logIntegrity("tab_switch");
         setViolationCount((prev) => {
           const next = prev + 1;
           if (next >= MAX_VIOLATIONS) {
             toast.error("Maximum violations reached. Submitting exam automatically.");
+            integrityRef.current.autoSubmitted = true;
             handleSubmit();
           } else {
             setShowViolation(true);
@@ -342,10 +361,13 @@ export function AssignmentExamView({
     const handleFullscreenChange = () => {
       if (!document.fullscreenElement && !isSubmittedRef.current && !isViolating.current) {
         isViolating.current = true;
+        integrityRef.current.fullscreenExits += 1;
+        logIntegrity("fullscreen_exit");
         setViolationCount((prev) => {
           const next = prev + 1;
           if (next >= MAX_VIOLATIONS) {
             toast.error("Maximum violations reached. Submitting exam automatically.");
+            integrityRef.current.autoSubmitted = true;
             handleSubmit();
           } else {
             setShowViolation(true);
@@ -362,6 +384,27 @@ export function AssignmentExamView({
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
     };
   }, [isSecureStarted, isSubmitted, handleSubmit]);
+
+  /* ── Track copy / paste / cut while the exam is open (counts only, never the text) ── */
+  useEffect(() => {
+    if (!isSecureStarted || isSubmitted) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const chars = (e.clipboardData?.getData("text") || "").length;
+      integrityRef.current.pasteCount += 1;
+      integrityRef.current.pastedChars += chars;
+      logIntegrity("paste", chars);
+    };
+    const onCopy = () => { integrityRef.current.copyCount += 1; logIntegrity("copy"); };
+    const onCut = () => { integrityRef.current.cutCount += 1; logIntegrity("cut"); };
+    document.addEventListener("paste", onPaste);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCut);
+    return () => {
+      document.removeEventListener("paste", onPaste);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCut);
+    };
+  }, [isSecureStarted, isSubmitted]);
 
   /* ── Start secure exam ── */
   const startSecureExam = async () => {

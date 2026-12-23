@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useLazyQuery } from "@apollo/client/react";
 import { UPDATE_USER, UPDATE_USER_LOCATION } from "@/lib/graphql/mutations";
-import { GET_MY_IP_GEOLOCATION } from "@/lib/graphql/queries";
+import { GET_MY_IP_GEOLOCATION_TZ, browserTimezone } from "@/lib/graphql/location";
 import { useAuth } from "@/contexts/AuthContext";
 
 interface LocationSetupDialogProps {
@@ -42,7 +42,7 @@ export function LocationSetupDialog({ onComplete }: LocationSetupDialogProps) {
   const [updateUserLocationMutation] = useMutation(UPDATE_USER_LOCATION);
   const fetchedRef = useRef(false);
 
-  const [fetchIpGeo] = useLazyQuery(GET_MY_IP_GEOLOCATION);
+  const [fetchIpGeo] = useLazyQuery(GET_MY_IP_GEOLOCATION_TZ);
 
   useEffect(() => {
     if (fetchedRef.current) return;
@@ -67,6 +67,20 @@ export function LocationSetupDialog({ onComplete }: LocationSetupDialogProps) {
       }
     };
 
+    // IP fallback: the backend stores it (marked "ip", timezone-corrected, never over a GPS fix).
+    // Only the on-screen label is updated here; we do not save it as if it were GPS.
+    const applyIpLocation = () => {
+      fetchIpGeo({ variables: { timezone: browserTimezone() } })
+        .then((result) => {
+          const ip: any = (result as any)?.data?.getMyIpGeolocation;
+          const label = [ip?.city, ip?.country].filter(Boolean).join(", ");
+          if (label) updateUser({ location: label });
+        })
+        .catch((e) => {
+          console.debug("[LocationSetup] IP geolocation failed:", e);
+        });
+    };
+
     // 1) Try real GPS first — accurate auto-location
     if (typeof navigator !== "undefined" && "geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(
@@ -79,34 +93,14 @@ export function LocationSetupDialog({ onComplete }: LocationSetupDialogProps) {
           // 2) GPS unavailable/denied → fall back to IP-based geolocation
           if (settled) return;
           settled = true;
-          fetchIpGeo()
-            .then(async (result) => {
-              const data: any = (result as any)?.data;
-              const ip = data?.getMyIpGeolocation;
-              if (ip?.latitude && ip?.longitude) {
-                await saveLocation(ip.latitude, ip.longitude);
-              }
-            })
-            .catch((e) => {
-              console.debug("[LocationSetup] IP geolocation failed:", e);
-            });
+          applyIpLocation();
         },
         { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
       );
     } else {
       // No geolocation API at all → IP fallback
       settled = true;
-      fetchIpGeo()
-        .then(async (result) => {
-          const data: any = (result as any)?.data;
-          const ip = data?.getMyIpGeolocation;
-          if (ip?.latitude && ip?.longitude) {
-            await saveLocation(ip.latitude, ip.longitude);
-          }
-        })
-        .catch((e) => {
-          console.debug("[LocationSetup] IP geolocation failed:", e);
-        });
+      applyIpLocation();
     }
 
     // Proceed immediately — don't block the user at all

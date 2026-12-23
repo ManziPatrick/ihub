@@ -125,6 +125,8 @@ const AdminModuleControlPanel = lazy(() => import("@/pages/portal/admin/AdminMod
 // Shared Portal Pages
 const PortalSettings = lazy(() => import("@/pages/portal/shared/PortalSettings"));
 const CoursePreview = lazy(() => import("@/pages/portal/shared/CoursePreview"));
+const CourseStudents = lazy(() => import("@/pages/portal/shared/CourseStudents"));
+const CourseStudentDetail = lazy(() => import("@/pages/portal/shared/CourseStudentDetail"));
 const InternshipMeetings = lazy(() => import("@/pages/portal/shared/InternshipMeetings"));
 const PortalHelp = lazy(() => import("@/pages/portal/shared/PortalHelp"));
 const PortalGuide = lazy(() => import("@/pages/portal/shared/PortalGuide"));
@@ -258,6 +260,8 @@ export function AnimatedRoutes() {
           <Route path="/portal/admin/user-report/:userId" element={<ProtectedRoute allowedRoles={["admin", "super_admin"]} requiredPermission="users"><UserReportPage /></ProtectedRoute>} />
           <Route path="/portal/admin/scholarships" element={<ProtectedRoute allowedRoles={["admin", "super_admin"]} requiredPermission="internships"><SuperAdminScholarships /></ProtectedRoute>} />
 
+          <Route path="/portal/course-students/:courseId" element={<ProtectedRoute allowedRoles={["admin", "super_admin", "trainer"]} requiredPermission="courses"><CourseStudents /></ProtectedRoute>} />
+          <Route path="/portal/course-students/:courseId/:userId" element={<ProtectedRoute allowedRoles={["admin", "super_admin", "trainer"]} requiredPermission="courses"><CourseStudentDetail /></ProtectedRoute>} />
           <Route path="/portal/admin/course-preview" element={<ProtectedRoute allowedRoles={["admin", "super_admin"]} requiredPermission="courses"><CoursePreview /></ProtectedRoute>} />
           <Route path="/portal/admin/course-preview/:courseId" element={<ProtectedRoute allowedRoles={["admin", "super_admin"]} requiredPermission="courses"><CoursePreview /></ProtectedRoute>} />
 

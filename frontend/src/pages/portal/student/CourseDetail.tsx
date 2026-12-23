@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 
 // Lazy-load heavy sub-components that aren't needed on initial page load
+import { CourseFeedbackPanel } from "@/components/portal/feedback/CourseFeedbackPanel";
 const LessonQuiz = lazy(() => import("@/components/portal/LessonQuiz").then(m => ({ default: m.LessonQuiz })));
 const AssignmentExamView = lazy(() => import("@/components/portal/AssignmentExamView").then(m => ({ default: m.AssignmentExamView })));
 const CodeExercise = lazy(() => import("@/components/portal/CodeExercise").then(m => ({ default: m.CodeExercise })));
@@ -617,6 +618,9 @@ export default function CourseDetail() {
           <ChevronRight className="w-4 h-4" />
           <span className="text-foreground font-semibold">{course.title}</span>
         </motion.div>
+
+        {/* Feedback from the trainer (closable, with replies) */}
+        <CourseFeedbackPanel courseId={course.id} />
 
         {/* Course Banner */}
         <motion.div

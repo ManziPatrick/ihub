@@ -16,6 +16,17 @@ export interface IAssignmentSubmission extends Document {
     }>;
     totalScore?: number;
     timeTaken?: number;
+    /** Exam behaviour signals reported by the browser while the student sat the exam. */
+    integrity?: {
+        tabSwitches: number;
+        fullscreenExits: number;
+        pasteCount: number;
+        copyCount: number;
+        cutCount: number;
+        pastedChars: number;
+        autoSubmitted: boolean;
+        events: Array<{ type: string; at?: number; page?: number; chars?: number }>;
+    };
     createdAt: Date;
     updatedAt: Date;
 }
@@ -41,6 +52,25 @@ const AssignmentSubmissionSchema: Schema = new Schema(
         }],
         totalScore: { type: Number },
         timeTaken: { type: Number },
+        integrity: {
+            type: new Schema({
+                tabSwitches: { type: Number, default: 0 },
+                fullscreenExits: { type: Number, default: 0 },
+                pasteCount: { type: Number, default: 0 },
+                copyCount: { type: Number, default: 0 },
+                cutCount: { type: Number, default: 0 },
+                pastedChars: { type: Number, default: 0 },
+                autoSubmitted: { type: Boolean, default: false },
+                events: [{
+                    type: { type: String },
+                    at: { type: Number },
+                    page: { type: Number },
+                    chars: { type: Number },
+                    _id: false,
+                }],
+            }, { _id: false }),
+            required: false,
+        },
     },
     { timestamps: true }
 );

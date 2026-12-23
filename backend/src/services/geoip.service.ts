@@ -232,8 +232,34 @@ export async function getIpLocation(ip: string): Promise<GeoLocation> {
  * Convenience: extract the public IP from the request and look it up.
  * Returns geo data or empty object on failure.
  */
-export async function lookupRequestGeoLocation(req: any): Promise<GeoLocation> {
+export async function lookupRequestGeoLocation(req: any, timezone?: string | null): Promise<GeoLocation> {
   const ip = extractPublicIp(req);
   if (!ip) return {};
-  return getIpLocation(ip);
+  return applyTimezoneHint(await getIpLocation(ip), timezone);
+}
+
+// ─── Timezone correction ──────────────────────────────────────────────────────
+
+/**
+ * IP geolocation is only country-level reliable, and mobile carriers in Rwanda
+ * (and neighbours) often route traffic through Kenya, so a user in Kigali can
+ * resolve to "Nairobi, Kenya". The browser knows its real IANA timezone, which
+ * is a much stronger signal for these countries, so when it disagrees with the
+ * IP's country we trust the timezone and fall back to a country-level point.
+ */
+const TZ_COUNTRY: Record<string, { country: string; latitude: number; longitude: number }> = {
+  'Africa/Kigali': { country: 'Rwanda', latitude: -1.9441, longitude: 30.0619 },
+  'Africa/Nairobi': { country: 'Kenya', latitude: -1.2864, longitude: 36.8172 },
+  'Africa/Kampala': { country: 'Uganda', latitude: 0.3476, longitude: 32.5825 },
+  'Africa/Dar_es_Salaam': { country: 'Tanzania', latitude: -6.7924, longitude: 39.2083 },
+  'Africa/Bujumbura': { country: 'Burundi', latitude: -3.3614, longitude: 29.3599 },
+  'Africa/Lubumbashi': { country: 'Democratic Republic of the Congo', latitude: -11.6609, longitude: 27.4794 },
+};
+
+export function applyTimezoneHint(geo: GeoLocation, timezone?: string | null): GeoLocation {
+  const hint = timezone ? TZ_COUNTRY[String(timezone).trim()] : undefined;
+  if (!hint) return geo;
+  if (geo.country && geo.country.toLowerCase() === hint.country.toLowerCase()) return geo; // IP agrees → keep its city
+  // IP disagrees (or is unknown): trust the browser timezone, country-level only (no wrong city).
+  return { latitude: hint.latitude, longitude: hint.longitude, country: hint.country };
 }
