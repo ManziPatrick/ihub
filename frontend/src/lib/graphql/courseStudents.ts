@@ -94,6 +94,32 @@ export const COURSE_STUDENT_DETAIL = gql`
           aiFeedback
         }
       }
+      quizAttempts {
+        id
+        lessonId
+        lessonTitle
+        moduleTitle
+        correct
+        total
+        percent
+        timeTaken
+        submittedAt
+        answers {
+          questionIndex
+          questionText
+          options
+          selectedAnswer
+          correctAnswer
+          isCorrect
+          matching
+        }
+      }
     }
+  }
+`;
+
+export const RECORD_QUIZ_ATTEMPT = gql`
+  mutation RecordQuizAttempt($courseId: ID!, $lessonId: String!, $answers: [QuizAnswerInput!]!, $timeTaken: Int) {
+    recordQuizAttempt(courseId: $courseId, lessonId: $lessonId, answers: $answers, timeTaken: $timeTaken)
   }
 `;

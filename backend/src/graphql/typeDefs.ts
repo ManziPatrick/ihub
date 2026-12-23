@@ -980,7 +980,7 @@ export const typeDefs = `#graphql
   }
 
   type Query {
-    getMyIpGeolocation: IpGeolocationResult!
+    getMyIpGeolocation(timezone: String): IpGeolocationResult!
 
     # Resources
     getResources(linkedTo: ID, onModel: String): [Resource!]!
@@ -2384,7 +2384,7 @@ export const typeDefs = `#graphql
 
     # Assignments
     submitAssignment(courseId: ID!, lessonId: String!, content: String!): AssignmentSubmission
-    submitAssignmentExam(courseId: ID!, lessonId: String!, answers: [AssignmentAnswerInput!]!, timeTaken: Int): AssignmentSubmission
+    submitAssignmentExam(courseId: ID!, lessonId: String!, answers: [AssignmentAnswerInput!]!, timeTaken: Int, integrity: ExamIntegrityInput): AssignmentSubmission
     gradeAssignment(submissionId: ID!, grade: Int!, feedback: String, questionScores: [QuestionScoreInput]): AssignmentSubmission
     updateExamConfig(courseId: ID!, lessonId: String!, config: AssignmentConfigInput!): Course
     updateQuizConfig(courseId: ID!, lessonId: ID!, quizConfig: QuizConfigInput!): Course

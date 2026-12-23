@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useQuery, useMutation } from "@apollo/client/react";
 import { GET_QUESTIONS } from "@/lib/graphql/queries";
 import { REWARD_STUDENT, GENERATE_AI_QUIZ, HINT_FOR_QUESTION, CHAT_WITH_AI } from "@/lib/graphql/mutations";
+import { RECORD_QUIZ_ATTEMPT } from "@/lib/graphql/courseStudents";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { CheckCircle2, ChevronRight, RefreshCcw, Loader2, HelpCircle, Star, Flame, Trophy, Lightbulb, Send, MessageSquare, Volume2, VolumeX, Pause, Play, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -62,6 +63,11 @@ export function LessonQuiz({ courseId, lessonId, onComplete, fallbackQuestions, 
   const [xp, setXp] = useState(savedState?.xp || 0);
   const [streak, setStreak] = useState(savedState?.streak || 0);
 
+  // Per-question answers + start time, kept so staff can review how the student did.
+  const answersRef = useRef<any[]>(Array.isArray(savedState?.answers) ? savedState.answers : []);
+  const startedAtRef = useRef<number>(typeof savedState?.startedAt === 'number' ? savedState.startedAt : Date.now());
+  const [recordQuizAttempt] = useMutation(RECORD_QUIZ_ATTEMPT);
+
   useEffect(() => {
     if (!isFinished) {
       localStorage.setItem(storageKey, JSON.stringify({
@@ -71,7 +77,9 @@ export function LessonQuiz({ courseId, lessonId, onComplete, fallbackQuestions, 
         score,
         isFinished,
         xp,
-        streak
+        streak,
+        answers: answersRef.current,
+        startedAt: startedAtRef.current
       }));
     } else {
       localStorage.removeItem(storageKey);
@@ -232,7 +240,20 @@ export function LessonQuiz({ courseId, lessonId, onComplete, fallbackQuestions, 
     
     const isMatching = currentQuestion.type === 'matching';
     const isCorrect = !isMatching && selectedOption === currentQuestion.correctOptionIndex;
-    
+
+    answersRef.current = [
+      ...answersRef.current.filter((a) => a.questionIndex !== currentQuestionIndex),
+      {
+        questionIndex: currentQuestionIndex,
+        questionText: String(currentQuestion.questionText || '').slice(0, 2000),
+        options: Array.isArray(currentQuestion.options) ? currentQuestion.options.map((o: any) => String(o)) : [],
+        selectedIndex: isMatching ? null : selectedOption,
+        correctIndex: isMatching || typeof currentQuestion.correctOptionIndex !== 'number' ? null : currentQuestion.correctOptionIndex,
+        isCorrect: isMatching ? true : isCorrect,
+        matching: isMatching,
+      },
+    ];
+
     if (isCorrect) {
       setScore(score + 1);
       setStreak(streak + 1);
@@ -332,6 +353,16 @@ export function LessonQuiz({ courseId, lessonId, onComplete, fallbackQuestions, 
         spread: 100,
         origin: { y: 0.6 }
       });
+      if (!isOffline && answersRef.current.length > 0) {
+        recordQuizAttempt({
+          variables: {
+            courseId,
+            lessonId,
+            answers: [...answersRef.current].sort((a, b) => a.questionIndex - b.questionIndex),
+            timeTaken: Math.min(86400, Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000))),
+          },
+        }).catch((err) => console.error("Quiz attempt save error:", err));
+      }
       if (isOffline) {
         enqueueAction({
           type: 'REWARD_QUIZ',
@@ -362,6 +393,8 @@ export function LessonQuiz({ courseId, lessonId, onComplete, fallbackQuestions, 
     tts.stop();
     setSpeechStatus("idle");
     localStorage.removeItem(storageKey);
+    answersRef.current = [];
+    startedAtRef.current = Date.now();
     setCurrentQuestionIndex(0);
     setSelectedOption(null);
     setIsAnswered(false);

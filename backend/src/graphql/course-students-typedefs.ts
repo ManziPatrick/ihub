@@ -126,10 +126,48 @@ export const courseStudentsTypeDefs = `#graphql
     lastAccessed: String
     lessons: [StudentLessonProgress!]!
     exams: [StudentExamAttempt!]!
+    quizAttempts: [StudentQuizAttempt!]!
+  }
+
+  type StudentQuizAnswer {
+    questionIndex: Int!
+    questionText: String
+    options: [String!]!
+    selectedAnswer: String
+    correctAnswer: String
+    isCorrect: Boolean!
+    matching: Boolean!
+  }
+
+  type StudentQuizAttempt {
+    id: ID!
+    lessonId: String!
+    lessonTitle: String
+    moduleTitle: String
+    correct: Int!
+    total: Int!
+    percent: Int!
+    timeTaken: Int
+    submittedAt: String!
+    answers: [StudentQuizAnswer!]!
+  }
+
+  input QuizAnswerInput {
+    questionIndex: Int!
+    questionText: String
+    options: [String!]
+    selectedIndex: Int
+    correctIndex: Int
+    isCorrect: Boolean!
+    matching: Boolean
   }
 
   extend type Query {
     courseStudentsOverview(courseId: ID!): CourseStudentsOverview!
     courseStudentDetail(courseId: ID!, userId: ID!): CourseStudentDetail!
+  }
+
+  extend type Mutation {
+    recordQuizAttempt(courseId: ID!, lessonId: String!, answers: [QuizAnswerInput!]!, timeTaken: Int): Boolean!
   }
 `;

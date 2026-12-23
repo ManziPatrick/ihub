@@ -7,6 +7,8 @@ import * as admin from 'firebase-admin';
 import * as fs from 'fs';
 import { file as tmpFile } from 'tmp-promise';
 import { OAuth2Client } from 'google-auth-library';
+import { courseStudentsResolvers, sanitizeIntegrity } from './course-students-resolvers';
+import { courseFeedbackResolvers } from './course-feedback-resolvers';
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '70229201375-gvb1jt3q0q9kjg4ivrahsl25h9n5qo4v.apps.googleusercontent.com';
 const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
@@ -229,6 +231,8 @@ export const resolvers = {
     ...eventApplicationResolvers.EventApplication,
   },
   Query: {
+    ...courseStudentsResolvers.Query,
+    ...courseFeedbackResolvers.Query,
     ...applicationPhaseResolvers.Query,
     ...projectTaskResolvers.Query,    ...locationResolvers.Query,
     ...commissionResolvers.Query,    ...disbursementResolvers.Query,    ...scholarshipResolvers.Query,    ...userReportResolvers.Query,    ...refundResolvers.Query,
@@ -4068,6 +4072,8 @@ export const resolvers = {
     },
   },
   Mutation: {
+    ...courseFeedbackResolvers.Mutation,
+    ...courseStudentsResolvers.Mutation,
     validateDiscountCode: async (_: any, { code, courseId }: any, context: any) => {
       if (!context.user) throw new Error('Not authenticated');
       
@@ -4468,7 +4474,7 @@ export const resolvers = {
         courseId: populated.courseId?._id || populated.courseId
       };
     },
-    submitAssignmentExam: async (_: any, { courseId, lessonId, answers, timeTaken }: any, context: any) => {
+    submitAssignmentExam: async (_: any, { courseId, lessonId, answers, timeTaken, integrity }: any, context: any) => {
       if (!context.user) throw new Error('Unauthorized');
 
       const course = await Course.findById(courseId);
@@ -4559,6 +4565,7 @@ export const resolvers = {
         answers: gradedAnswers,
         totalScore,
         timeTaken,
+        integrity: sanitizeIntegrity(integrity),
         grade: gradePercent,
         status: autoStatus,
         feedback: hasOpenQuestions
