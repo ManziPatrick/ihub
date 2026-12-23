@@ -118,6 +118,12 @@ export const COURSE_STUDENT_DETAIL = gql`
   }
 `;
 
+export const GRADE_EXAM_ANSWERS = gql`
+  mutation GradeExamAnswers($submissionId: ID!, $marks: [ExamMarkInput!]!, $feedback: String) {
+    gradeExamAnswers(submissionId: $submissionId, marks: $marks, feedback: $feedback)
+  }
+`;
+
 export const RECORD_QUIZ_ATTEMPT = gql`
   mutation RecordQuizAttempt($courseId: ID!, $lessonId: String!, $answers: [QuizAnswerInput!]!, $timeTaken: Int) {
     recordQuizAttempt(courseId: $courseId, lessonId: $lessonId, answers: $answers, timeTaken: $timeTaken)

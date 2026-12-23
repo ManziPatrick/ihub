@@ -1,6 +1,8 @@
 import { Fragment, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useQuery } from "@apollo/client/react";
+import { useMutation, useQuery } from "@apollo/client/react";
+import { toast } from "sonner";
+import { RichContent } from "@/components/portal/feedback/RichContent";
 import { PortalLayout } from "@/components/portal/PortalLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { cn } from "@/lib/utils";
-import { COURSE_STUDENT_DETAIL } from "@/lib/graphql/courseStudents";
+import { COURSE_STUDENT_DETAIL, GRADE_EXAM_ANSWERS } from "@/lib/graphql/courseStudents";
 import { StudentFeedbackTab } from "@/components/portal/feedback/StudentFeedbackTab";
 import {
   AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, ClipboardPaste, Clock, Copy, GraduationCap,
@@ -86,8 +88,26 @@ function IntegrityPanel({ exam }: { exam: any }) {
   );
 }
 
-function ExamCard({ exam, passingScore }: { exam: any; passingScore: number }) {
+function ExamCard({ exam, passingScore, onSaved }: { exam: any; passingScore: number; onSaved: () => void }) {
   const [open, setOpen] = useState(false);
+  const [marks, setMarks] = useState<Record<string, string>>({});
+  const [note, setNote] = useState<string>(exam.feedback || "");
+  const [gradeExam, { loading: saving }] = useMutation(GRADE_EXAM_ANSWERS);
+
+  const markOf = (a: any) => (marks[a.questionId] !== undefined ? marks[a.questionId] : String(a.score ?? 0));
+  const dirty = Object.keys(marks).length > 0 || note !== (exam.feedback || "");
+
+  const saveMarks = async () => {
+    const payload = Object.entries(marks).map(([questionId, v]) => ({ questionId, score: Math.max(0, Math.floor(Number(v) || 0)) }));
+    try {
+      await gradeExam({ variables: { submissionId: exam.id, marks: payload, feedback: note } });
+      toast.success("Marks saved. The student has been notified.");
+      setMarks({});
+      onSaved();
+    } catch (err: any) {
+      toast.error(err?.message || "Could not save marks");
+    }
+  };
   const isExam = exam.kind === "exam";
   const overTime = exam.timeLimit && exam.timeTaken && exam.timeTaken > exam.timeLimit * 60;
   return (
@@ -150,14 +170,29 @@ function ExamCard({ exam, passingScore }: { exam: any; passingScore: number }) {
                           {mcq && (a.isCorrect
                             ? <CheckCircle2 className="w-4 h-4 text-green-500" />
                             : <XCircle className="w-4 h-4 text-red-500" />)}
-                          <span className="text-xs font-black">{a.score ?? 0}/{a.maxScore}</span>
+                          <label className="flex items-center gap-1 text-xs font-black">
+                            <input
+                              type="number"
+                              min={0}
+                              max={a.maxScore}
+                              value={markOf(a)}
+                              onChange={(e) => setMarks((m) => ({ ...m, [a.questionId]: e.target.value }))}
+                              className="w-14 rounded-md border border-border/50 bg-background px-1.5 py-0.5 text-center text-xs"
+                              aria-label={`Mark for question ${i + 1}`}
+                            />
+                            <span className="text-muted-foreground">/ {a.maxScore}</span>
+                          </label>
                         </div>
                       </div>
                       <div className="text-xs space-y-1">
-                        <p>
+                        <div>
                           <span className="text-muted-foreground">Student answered: </span>
-                          {a.studentAnswer ? <span className={cn("font-medium whitespace-pre-wrap break-words", mcq && (a.isCorrect ? "text-green-500" : "text-red-500"))}>{a.studentAnswer}</span> : <span className="italic text-muted-foreground">No answer</span>}
-                        </p>
+                          {a.studentAnswer
+                            ? (mcq
+                                ? <span className={cn("font-medium whitespace-pre-wrap break-words", a.isCorrect ? "text-green-500" : "text-red-500")}>{a.studentAnswer}</span>
+                                : <RichContent html={a.studentAnswer} className="mt-1 rounded-lg border border-border/30 bg-muted/10 p-2" />)
+                            : <span className="italic text-muted-foreground">No answer</span>}
+                        </div>
                         {mcq && !a.isCorrect && a.correctAnswer && (
                           <p><span className="text-muted-foreground">Correct answer: </span><span className="font-medium text-green-500">{a.correctAnswer}</span></p>
                         )}
@@ -166,6 +201,23 @@ function ExamCard({ exam, passingScore }: { exam: any; passingScore: number }) {
                     </div>
                   );
                 })}
+
+                <div className="rounded-xl border border-border/30 p-3 space-y-2">
+                  <label className="text-xs font-bold" htmlFor={`note-${exam.id}`}>Comment to the student (optional)</label>
+                  <textarea
+                    id={`note-${exam.id}`}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    rows={2}
+                    className="w-full rounded-md border border-border/50 bg-background p-2 text-xs"
+                  />
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[10px] text-muted-foreground">Change any mark, then save. The grade is recalculated and the student is notified.</p>
+                    <Button size="sm" onClick={saveMarks} disabled={!dirty || saving}>
+                      {saving ? "Saving..." : "Save marks"}
+                    </Button>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -233,7 +285,7 @@ export default function CourseStudentDetail() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const { data, loading, error } = useQuery(COURSE_STUDENT_DETAIL, {
+  const { data, loading, error, refetch } = useQuery(COURSE_STUDENT_DETAIL, {
     variables: { courseId, userId },
     skip: !courseId || !userId,
     fetchPolicy: "network-only",
@@ -313,7 +365,7 @@ export default function CourseStudentDetail() {
                 {d.exams.length === 0 ? (
                   <Card className="border-border/30"><CardContent className="p-8 text-center text-sm text-muted-foreground">This student has not submitted any exam or assignment yet.</CardContent></Card>
                 ) : (
-                  d.exams.map((e: any) => <ExamCard key={e.id} exam={e} passingScore={d.passingScore} />)
+                  d.exams.map((e: any) => <ExamCard key={e.id} exam={e} passingScore={d.passingScore} onSaved={() => { refetch(); }} />)
                 )}
               </TabsContent>
 
