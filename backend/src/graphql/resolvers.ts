@@ -5321,7 +5321,18 @@ export const resolvers = {
       const updateData: any = { ...args };
       if (instructorId) {
         if (context.user.role === 'admin' || context.user.role === 'super_admin') {
+          // Admins / super admins may hand a course to another owner, but only to
+          // an existing, active user who is allowed to teach.
+          if (!mongoose.Types.ObjectId.isValid(instructorId)) throw new Error('Invalid instructor ID');
+          const newOwner: any = await User.findById(instructorId).select('role isDeleted username');
+          if (!newOwner || newOwner.isDeleted) throw new Error('New course owner not found');
+          if (!['trainer', 'admin', 'super_admin'].includes(newOwner.role)) {
+            throw new Error('The new owner must be a trainer or an admin');
+          }
           updateData.instructor = instructorId;
+          if (instructorId !== courseInstructorId) {
+            console.log(`[updateCourse] ${context.user.id} changed owner of course ${id}: ${courseInstructorId} -> ${instructorId}`);
+          }
         } else if (isOwnerInstructor) {
           if (instructorId && instructorId !== context.user.id) {
             throw new Error('Trainers cannot reassign courses to other instructors');
