@@ -167,7 +167,14 @@ export const courseStudentsTypeDefs = `#graphql
     courseStudentDetail(courseId: ID!, userId: ID!): CourseStudentDetail!
   }
 
+  input ExamMarkInput {
+    questionId: ID!
+    score: Int!
+  }
+
   extend type Mutation {
+    "Lets the course owner or an admin set the mark for each exam question. Recalculates the grade."
+    gradeExamAnswers(submissionId: ID!, marks: [ExamMarkInput!]!, feedback: String): Boolean!
     recordQuizAttempt(courseId: ID!, lessonId: String!, answers: [QuizAnswerInput!]!, timeTaken: Int): Boolean!
   }
 `;

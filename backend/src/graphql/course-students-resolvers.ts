@@ -4,6 +4,8 @@ import { Course } from '../models/Course';
 import { CourseProgress } from '../models/CourseProgress';
 import { AssignmentSubmission } from '../models/AssignmentSubmission';
 import { QuizAttempt } from '../models/QuizAttempt';
+import { markLessonCompleteAllStores } from '../services/lesson-completion.service';
+import { sendNotification } from '../services/notification.service';
 import { requirePermission } from './permissions';
 
 const sid = (v: any) => (v == null ? '' : String(v));
@@ -272,6 +274,70 @@ export const courseStudentsResolvers = {
   },
 
   Mutation: {
+    gradeExamAnswers: async (
+      _: any,
+      { submissionId, marks, feedback }: { submissionId: string; marks: Array<{ questionId: string; score: number }>; feedback?: string },
+      context: any
+    ) => {
+      if (!mongoose.Types.ObjectId.isValid(submissionId)) throw new Error('Invalid submission ID');
+      const submission: any = await AssignmentSubmission.findById(submissionId);
+      if (!submission) throw new Error('Submission not found');
+      const course: any = await Course.findById(submission.courseId).lean();
+      if (!course) throw new Error('Course not found');
+      assertCanManageCourse(context, course);
+
+      const lesson = flattenLessons(course).find((x) => sid(x.lesson._id) === sid(submission.lessonId))?.lesson;
+      const questions: any[] = lesson?.assignmentQuestions || [];
+      if (questions.length === 0) throw new Error('This submission has no exam questions to mark');
+      const qById = new Map<string, any>(questions.map((q) => [sid(q._id), q]));
+
+      for (const m of marks || []) {
+        const q = qById.get(sid(m.questionId));
+        if (!q) throw new Error('Unknown question');
+        const max = q.points || 10;
+        const score = Math.max(0, Math.min(max, Math.floor(Number(m.score) || 0)));
+        const existing = (submission.answers || []).find((a: any) => sid(a.questionId) === sid(m.questionId));
+        if (existing) existing.score = score;
+        else submission.answers.push({ questionId: sid(m.questionId), answerText: '', score });
+      }
+
+      const byQ = new Map<string, any>((submission.answers || []).map((a: any) => [sid(a.questionId), a]));
+      let earned = 0;
+      let possible = 0;
+      for (const q of questions) {
+        const max = q.points || 10;
+        possible += max;
+        earned += Math.min(byQ.get(sid(q._id))?.score || 0, max);
+      }
+      const passing = course.passingScore || 50;
+      const grade = possible > 0 ? Math.round((earned / possible) * 100) : 0;
+      submission.totalScore = earned;
+      submission.grade = grade;
+      submission.status = grade >= passing ? 'approved' : 'failed';
+      if (typeof feedback === 'string') submission.feedback = feedback.slice(0, 5000);
+      await submission.save();
+
+      if (grade >= passing) {
+        try {
+          await markLessonCompleteAllStores(sid(submission.userId), sid(submission.courseId), sid(submission.lessonId));
+        } catch (err) {
+          console.error('[gradeExamAnswers] could not mark lesson complete:', err);
+        }
+      }
+
+      try {
+        await sendNotification(sid(submission.userId), {
+          type: 'assignment_graded',
+          title: 'Your exam was marked',
+          message: `${course.title}: ${lesson?.title || 'Exam'} - you scored ${grade}%.`,
+          link: `/portal/student/courses/${sid(submission.courseId)}`,
+        } as any);
+      } catch (err) {
+        console.error('[gradeExamAnswers] notification failed:', err);
+      }
+      return true;
+    },
+
     /** Stores a student's lesson-quiz answers so staff can review them. Answers are browser-reported. */
     recordQuizAttempt: async (
       _: any,
