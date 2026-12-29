@@ -190,7 +190,7 @@ function ExamCard({ exam, passingScore, onSaved }: { exam: any; passingScore: nu
                           {a.studentAnswer
                             ? (mcq
                                 ? <span className={cn("font-medium whitespace-pre-wrap break-words", a.isCorrect ? "text-green-500" : "text-red-500")}>{a.studentAnswer}</span>
-                                : <RichContent html={a.studentAnswer} className="mt-1 rounded-lg border border-border/30 bg-muted/10 p-2" />)
+                                : <RichContent html={a.studentAnswer} className="mt-1 rounded-lg border border-border/30 bg-muted/10 p-2 whitespace-pre-wrap" />)
                             : <span className="italic text-muted-foreground">No answer</span>}
                         </div>
                         {mcq && !a.isCorrect && a.correctAnswer && (
