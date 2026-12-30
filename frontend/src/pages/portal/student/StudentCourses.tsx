@@ -230,7 +230,7 @@ export default function StudentCourses() {
     }
   }
 
-  const latestCourseTotalLessons = latestCourse?.modules?.reduce((acc: number, m: any) => acc + (m.lessons?.length || 0), 0) || 0;
+  const latestCourseTotalLessons = latestCourse?.modules?.reduce((acc: number, m: any) => acc + (m.lessons?.length || 0), 0) || latestCourse?.totalLessonsCount || 0;
   const latestProgress = latestCourse ? getCourseProgress(latestCourseId, latestCourseTotalLessons) : 0;
 
   const handleBrowseCourses = () => {
@@ -391,7 +391,7 @@ export default function StudentCourses() {
                 <div className={`grid gap-4 ${viewMode === "grid" ? "md:grid-cols-2" : "grid-cols-1"}`}>
                   {enrolledCourses.map((course: any, index: number) => {
                     const courseId = course.id || course._id;
-                    const totalLessons = course.modules?.reduce((acc: number, m: any) => acc + (m.lessons?.length || 0), 0) || 0;
+                    const totalLessons = course.modules?.reduce((acc: number, m: any) => acc + (m.lessons?.length || 0), 0) || course.totalLessonsCount || 0;
                     const progress = getCourseProgress(courseId, totalLessons);
                     const completedCount = completedLessons.filter((l: any) => String(l.courseId) === String(courseId)).length;
 
@@ -760,7 +760,7 @@ export default function StudentCourses() {
               <div className={`grid gap-4 ${viewMode === "grid" ? "md:grid-cols-2" : "grid-cols-1"}`}>
                 {me?.completedCourses?.map((course: any, index: number) => {
                   const courseId = course.id || course._id;
-                  const totalLessons = course.modules?.reduce((acc: number, m: any) => acc + (m.lessons?.length || 0), 0) || 0;
+                  const totalLessons = course.modules?.reduce((acc: number, m: any) => acc + (m.lessons?.length || 0), 0) || course.totalLessonsCount || 0;
                   
                   return (
                     <motion.div
